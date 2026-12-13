@@ -128,8 +128,12 @@ const Section=({children}:{children:string})=>
 const Panel=({children}:{children:React.ReactNode})=>
   <View style={st.panel}>{children}</View>;
 
+declare const process: { env: Record<string, string | undefined> };
+const MFE = process.env.EXPO_PUBLIC_MFE as "admin" | "guest" | undefined;
+
 export default function App() {
-  const [portal,setPortal] = useState<"home"|"admin"|"guest">("home");
+  const [portal,setPortalState] = useState<"home"|"admin"|"guest">(MFE ?? "home");
+  const setPortal: typeof setPortalState = MFE ? () => {} : setPortalState;
   const [portalLoaded, setPortalLoaded] = useState(false);
 
   // Restore the last selected portal after app refresh.
@@ -664,7 +668,7 @@ const
     <StatusBar barStyle="dark-content"/>
     <View style={st.header}>
       <View><Text style={st.brand}>STAYEASE</Text><Text style={st.tag}>GUEST PORTAL</Text></View>
-      <Btn title="← Home" secondary onPress={()=>setPortal("home")}/>
+      {!MFE && <Btn title="← Home" secondary onPress={()=>setPortal("home")}/>}
     </View>
     <ScrollView contentContainerStyle={st.body}>{GuestScreen()}</ScrollView>
   </View></AppShell>;
@@ -678,7 +682,7 @@ const
       {nav.map(n=><TouchableOpacity key={n} style={[st.nav,tab===n&&st.navActive]} onPress={()=>setTab(n)}>
         <Text style={{color:tab===n?C.green:C.text,fontWeight:"800"}}>{n==="Guest Check-In"?"Reservations":n}</Text>
       </TouchableOpacity>)}
-      <Btn title="Switch Portal" secondary onPress={()=>setPortal("home")}/>
+      {!MFE && <Btn title="Switch Portal" secondary onPress={()=>setPortal("home")}/>}
     </ScrollView>
 
     <ScrollView style={{flex:1}} contentContainerStyle={st.body}>

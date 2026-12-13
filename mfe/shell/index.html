@@ -1,0 +1,21 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StayEase Shell</title>
+<style>
+body{margin:0;height:100vh;display:flex;flex-direction:column;font-family:system-ui}
+nav{display:flex;gap:8px;padding:10px;background:#246B45;color:white;align-items:center}
+button{padding:8px 16px;border:0;border-radius:8px;cursor:pointer}
+iframe{flex:1;border:0}
+</style>
+<nav><b>StayEase Shell</b>
+<button onclick="load(5002)">Guest</button>
+<button onclick="load(5001)">Admin</button></nav>
+<iframe id="app" title="StayEase micro frontend"></iframe>
+<script>
+function load(port){
+  document.getElementById("app").src =
+    location.origin.replace("-5000.", "-" + port + ".").replace(":5000", ":" + port);
+}
+load(5002);
+</script>
