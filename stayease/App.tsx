@@ -6,8 +6,10 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
-
-const API_URL = "https://fluffy-halibut-7vrq64vwjvxq3pp5-4000.app.github.dev/api";
+import { API_URL, socket } from "./src/shared/api/client";
+import { AdminScreen as AdminFeatureScreen } from "./src/features/admin/AdminScreen";
+import { GuestScreen as GuestFeatureScreen } from "./src/features/guest/GuestScreen";
+import { AppShell } from "./src/shell/AppShell";
 
 const C = {
   bg:"#F6F8F6", white:"#FFFFFF", green:"#246B45", green2:"#39865C",
@@ -128,11 +130,75 @@ const Panel=({children}:{children:React.ReactNode})=>
 
 export default function App() {
   const [portal,setPortal] = useState<"home"|"admin"|"guest">("home");
+  const [portalLoaded, setPortalLoaded] = useState(false);
+
+  // Restore the last selected portal after app refresh.
+  useEffect(() => {
+    const loadPortal = async () => {
+      try {
+        const savedPortal = await AsyncStorage.getItem("stayease_selected_portal");
+        if (savedPortal === "home" || savedPortal === "admin" || savedPortal === "guest") {
+          setPortal(savedPortal);
+        }
+      } catch (error) {
+        console.error("Could not restore portal:", error);
+      } finally {
+        setPortalLoaded(true);
+      }
+    };
+
+    loadPortal();
+  }, []);
+
+  // Save portal changes for the next app launch or refresh.
+  useEffect(() => {
+    if (!portalLoaded) return;
+
+    AsyncStorage.setItem("stayease_selected_portal", portal).catch(error => {
+      console.error("Could not save portal:", error);
+    });
+  }, [portal, portalLoaded]);
   const [tab,setTab] = useState("Dashboard");
 
   const [rooms,setRooms] = useState<Room[]>(initialRooms);
   const [bookings,setBookings] = useState<Booking[]>([]);
+  useEffect(() => {
+  const refreshBookings = async () => {
+    try {
+      const response = await fetch(`${API_URL}/bookings`);
+      const result = await response.json();
 
+      if (response.ok && Array.isArray(result.data)) {
+  const data = await fetchBookingsFromServer();
+  setBookings(data);
+}
+    } catch (error) {
+      console.error("Live booking refresh failed:", error);
+    }
+  };
+
+  const refreshRooms = async () => {
+    try {
+      const response = await fetch(`${API_URL}/rooms`);
+      const result = await response.json();
+
+      if (response.ok && Array.isArray(result.data)) {
+  const data = await fetchRoomsFromServer();
+  setRooms(data);
+}
+    } catch (error) {
+      console.error("Live room refresh failed:", error);
+    }
+  };
+
+  socket.on("booking:created", refreshBookings);
+  socket.on("room:updated", refreshRooms);
+
+  return () => {
+    socket.off("booking:created", refreshBookings);
+    socket.off("room:updated", refreshRooms);
+  };
+}, []);
   const todayDate = new Date();
   const todayISO =
     `${todayDate.getFullYear()}-${String(todayDate.getMonth()+1).padStart(2,"0")}-${String(todayDate.getDate()).padStart(2,"0")}`;
@@ -478,354 +544,134 @@ const
     <Text style={st.tag}>STAYEASE · YOUR STAY, MADE EASIER</Text>
   </ScrollView>;
 
-  const AdminScreen=()=> {
-    if(tab==="Dashboard") return <View>
-      <Text style={st.eyebrow}>HOTEL MANAGEMENT / OVERVIEW</Text>
-      <Title>Good morning!</Title>
-      <Text style={st.muted}>Here's what's happening at your hotel today.</Text>
+  const AdminScreen = () => (
+    <AdminFeatureScreen
+      tab={tab}
+      data={{
+        rooms,
+        ready,
+        occupied,
+        cleaning,
+        pending,
+        bookings,
+        setTab,
+        C,
+        st,
+        Title,
+        Panel,
+        Section,
+        Badge,
+        Btn,
+        Field,
+        search,
+        setSearch,
+        filter,
+        setFilter,
+        filteredRooms,
+        updateRoom,
+        setAdminRoom,
+        adminName,
+        setAdminName,
+        adminRoom,
+        setAdminRoomValue: setAdminRoom,
+        adminCheckIn,
+        setAdminCheckIn,
+        adminCheckOut,
+        setAdminCheckOut,
+        createReservation,
+        adminMessage,
+        adminBooking,
+        refreshBookings,
+        cleaningList,
+        priorityRooms,
+        serviceRoom,
+        setServiceRoom,
+        serviceType,
+        setServiceType,
+        setRequests,
+        nextRequestId,
+        setNextRequestId,
+        setServiceMessage,
+        serviceMessage,
+        requests,
+        updateRequest,
+        maintenanceRoom,
+        setMaintenanceRoom,
+        maintenanceIssue,
+        setMaintenanceIssue,
+        setMaintenance,
+        nextMaintenanceId,
+        setNextMaintenanceId,
+        setMaintenanceMessage,
+        maintenanceMessage,
+        maintenance,
+      }}
+    />
+  );
 
-      <View style={st.stats}>
-        {[
-          ["Total Rooms",rooms.length],
-          ["Available",ready],
-          ["Occupied",occupied],
-          ["To Clean",cleaning]
-        ].map(([l,v])=>
-          <View style={st.stat} key={String(l)}>
-            <Text style={st.muted}>{l}</Text>
-            <Text style={st.statNum}>{v}</Text>
-          </View>
-        )}
-      </View>
+  const GuestScreen = () => (
+    <GuestFeatureScreen
+      data={{
+        requests,
+        foundRoom,
+        bookingId,
+        inputName,
+        setGuestMessage,
+        setFoundName,
+        setFoundRoom,
+        setBookingId,
+        rooms,
+        guestMessage,
+        foundName,
+        checkedIn,
+        Title,
+        st,
+        Panel,
+        Field,
+        Btn,
+        idNumber,
+        setIdNumber,
+        idType,
+        setIdType,
+        idImage,
+        setIdImage,
+        pickDocument,
+        updateRoom,
+        setGuests,
+        setCheckedInBookings,
+        setCheckedIn,
+        setKeyActive,
+        keyActive,
+        guestService,
+        setGuestService,
+        setRequests,
+        nextRequestId,
+        setNextRequestId,
+        setGuestServiceMessage,
+        guestServiceMessage,
+        Badge,
+        Section,
+        setInputName,
+      }}
+    />
+  );
 
-      <Panel>
-        <Text style={st.panelTitle}>Operations summary</Text>
-        <Text style={st.muted}>{pending} service requests need attention and {cleaning} rooms await housekeeping.</Text>
-        <Text style={st.muted}>{bookings.length} reservations currently loaded.</Text>
-      </Panel>
 
-      <Section>Quick Actions</Section>
-      <View style={st.wrap}>
-        {["Reservations","Rooms","Housekeeping","Requests","Maintenance"].map(x=>
-          <TouchableOpacity style={st.chip} key={x} onPress={()=>setTab(x==="Reservations"?"Guest Check-In":x)}>
-            <Text style={st.chipText}>{x}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
 
-      <Section>Room Overview</Section>
-      {rooms.slice(0,5).map(r=>
-        <Panel key={r.room}>
-          <Text style={st.rowText}>Room {r.room} · {r.type}</Text>
-          <Badge status={r.status}/>
-        </Panel>
-      )}
-    </View>;
+  if(portal==="home") return <AppShell><Home/></AppShell>;
 
-    if(tab==="Rooms") return <View>
-      <Title>Room Management</Title>
-      <Text style={st.muted}>Monitor room availability and occupancy.</Text>
-      <TextInput style={st.input} placeholder="Search room number or type" value={search} onChangeText={setSearch}/>
-
-      <View style={st.wrap}>
-        {["All","Available","Occupied","Cleaning"].map(x=>
-          <TouchableOpacity key={x} style={st.chip} onPress={()=>setFilter(x)}>
-            <Text style={st.chipText}>{x}</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {filteredRooms.map(r=>
-        <Panel key={r.room}>
-          <Text style={st.panelTitle}>Room {r.room}</Text>
-          <Text style={st.muted}>{r.type} {r.guest?`· Guest ${r.guest}`:""}</Text>
-          <Badge status={r.status}/>
-
-          <View style={st.wrap}>
-            {r.status==="Cleaning"&&<Btn title="Mark Ready" onPress={()=>updateRoom(r.room,"Ready")}/>}
-            {r.status==="Ready"&&<Btn title="Create Reservation" onPress={()=>{setAdminRoom(r.room);setTab("Guest Check-In");}}/>}
-            {r.status==="Occupied"&&<Btn title="Check-Out" onPress={()=>updateRoom(r.room,"Cleaning")}/>}
-          </View>
-        </Panel>
-      )}
-    </View>;
-
-    if(tab==="Guest Check-In") return <View>
-      <Title>Create Reservation</Title>
-      <Text style={st.muted}>Register a guest reservation. The booking is stored in Neon PostgreSQL.</Text>
-
-      <Panel>
-        <Text style={st.panelTitle}>Reservation Details</Text>
-
-        <Field label="Guest Full Name" value={adminName} onChangeText={setAdminName} placeholder="Enter guest name"/>
-        <Field label="Room Number" value={adminRoom} onChangeText={setAdminRoom} placeholder="Available room number" numeric/>
-        <Field label="Check-in Date (YYYY-MM-DD)" value={adminCheckIn} onChangeText={setAdminCheckIn} placeholder="2026-12-12"/>
-        <Field label="Check-out Date (YYYY-MM-DD)" value={adminCheckOut} onChangeText={setAdminCheckOut} placeholder="2026-12-13"/>
-
-        <Btn title="Create Reservation" onPress={createReservation}/>
-
-        {!!adminMessage&&<Text style={st.message}>{adminMessage}</Text>}
-        {!!adminBooking&&<Text style={st.panelTitle}>Latest Booking Reference: {adminBooking}</Text>}
-      </Panel>
-
-      <Section>Current Reservations</Section>
-
-      {bookings.map(b=>
-        <Panel key={b.id}>
-          <Text style={st.panelTitle}>{b.guest_name}</Text>
-          <Text style={st.muted}>Room {b.room_number} · {b.booking_reference}</Text>
-          <Text style={st.muted}>{b.check_in} → {b.check_out}</Text>
-          <Badge status={b.status}/>
-        </Panel>
-      )}
-
-      <Btn title="Refresh Reservations" secondary onPress={refreshBookings}/>
-    </View>;
-
-    if(tab==="Housekeeping") return <View>
-      <Title>Housekeeping</Title>
-      <Text style={st.muted}>Incoming arrival rooms are prioritized automatically.</Text>
-      <Panel><Text style={st.panelTitle}>{cleaningList.length} rooms awaiting cleaning</Text></Panel>
-
-      {cleaningList.map(r=>
-        <Panel key={r.room}>
-          <Text style={st.panelTitle}>Room {r.room}</Text>
-          <Text style={st.muted}>{r.type}</Text>
-          {priorityRooms.includes(r.room)&&<Text style={{color:C.orange,fontWeight:"900"}}>★ PRIORITY — Incoming Guest</Text>}
-          <Badge status="Cleaning"/>
-          <Btn title="Mark Cleaning Completed ✓" onPress={()=>updateRoom(r.room,"Ready")}/>
-        </Panel>
-      )}
-    </View>;
-
-    if(tab==="Requests") return <View>
-      <Title>Service Requests</Title>
-      <Panel>
-        <Text style={st.panelTitle}>Create New Request</Text>
-        <Field label="Room Number" value={serviceRoom} onChangeText={setServiceRoom} placeholder="Room number" numeric/>
-        <Text style={st.label}>Service</Text>
-        <View style={st.wrap}>
-          {["Food","Water","Towels","Maintenance"].map(x=>
-            <TouchableOpacity style={[st.chip,serviceType===x&&st.chipActive]} key={x} onPress={()=>setServiceType(x)}>
-              <Text style={st.chipText}>{x}</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <Btn title="Submit Request" onPress={()=>{
-          if(!rooms.some(r=>r.room===serviceRoom.trim())) {
-            setServiceMessage("Enter a valid room number.");return;
-          }
-          setRequests(p=>[...p,{id:nextRequestId,room:serviceRoom.trim(),service:serviceType,status:"Pending",time:"Just now"}]);
-          setNextRequestId(x=>x+1);setServiceRoom("");setServiceMessage("Request submitted successfully!");
-        }}/>
-        {!!serviceMessage&&<Text style={st.message}>{serviceMessage}</Text>}
-      </Panel>
-
-      {requests.map(r=>
-        <Panel key={r.id}>
-          <Text style={st.panelTitle}>{r.service} · Room {r.room}</Text>
-          <Text style={st.muted}>{r.time}</Text><Badge status={r.status}/>
-          <View style={st.wrap}>
-            {(["Pending","In Progress","Completed"] as const).map(s=><Btn key={s} title={s} onPress={()=>updateRequest(r.id,s)}/>)}
-          </View>
-        </Panel>
-      )}
-    </View>;
-
-    return <View>
-      <Title>Maintenance</Title>
-      <Panel>
-        <Text style={st.panelTitle}>Report an Issue</Text>
-        <Field label="Room Number" value={maintenanceRoom} onChangeText={setMaintenanceRoom} placeholder="Room number" numeric/>
-        <Field label="Issue Description" value={maintenanceIssue} onChangeText={setMaintenanceIssue} placeholder="AC not working"/>
-
-        <Btn title="Submit Maintenance Request" onPress={()=>{
-          if(!rooms.some(r=>r.room===maintenanceRoom.trim())||!maintenanceIssue.trim()) {
-            setMaintenanceMessage("Enter a valid room and issue description.");return;
-          }
-          setMaintenance(p=>[...p,{id:nextMaintenanceId,room:maintenanceRoom.trim(),issue:maintenanceIssue.trim(),status:"Pending"}]);
-          setNextMaintenanceId(x=>x+1);setMaintenanceRoom("");setMaintenanceIssue("");setMaintenanceMessage("Issue reported successfully.");
-        }}/>
-        {!!maintenanceMessage&&<Text style={st.message}>{maintenanceMessage}</Text>}
-      </Panel>
-
-      <Section>Maintenance Tasks</Section>
-      {maintenance.map(m=>
-        <Panel key={m.id}>
-          <Text style={st.panelTitle}>Room {m.room}</Text>
-          <Text style={st.muted}>{m.issue}</Text><Badge status={m.status}/>
-          <View style={st.wrap}>
-            {(["Pending","In Progress","Completed"] as const).map(s=>
-              <Btn key={s} title={s} onPress={()=>setMaintenance(p=>p.map(x=>x.id===m.id?{...x,status:s}:x))}/>
-            )}
-          </View>
-        </Panel>
-      )}
-    </View>;
-  };
-
-  const GuestScreen=()=> {
-    const myRequests=requests.filter(r=>r.room===foundRoom);
-
-    const findMyBooking=async()=>{
-      if(!bookingId.trim()||!inputName.trim()) {
-        setGuestMessage("Enter your booking reference and full name.");
-        return;
-      }
-
-      try {
-        const response=await fetch(
-          `${API_URL}/bookings/${encodeURIComponent(bookingId.trim())}?name=${encodeURIComponent(inputName.trim())}`
-        );
-        const result=await response.json();
-
-        if(!response.ok||!result.success) {
-          setFoundName("");setFoundRoom("");
-          setGuestMessage(result.message||"Booking not found. Verify your reference and name.");
-          return;
-        }
-
-        const b=result.data;
-        const roomNumber=String(b.room_number);
-        const room=rooms.find(x=>x.room===roomNumber);
-
-        if(!room) {
-          setGuestMessage("The assigned room was not found.");
-          setFoundName("");setFoundRoom("");return;
-        }
-
-        if(room.status!=="Ready") {
-          setGuestMessage("Assigned room is not ready or available.");
-          setFoundName("");setFoundRoom("");return;
-        }
-
-        setFoundName(b.guest_name);
-        setFoundRoom(roomNumber);
-        setBookingId(b.booking_reference);
-        setGuestMessage("Reservation found!");
-      } catch(error) {
-        console.error("Booking lookup failed",error);
-        setGuestMessage("Could not connect to booking server.");
-      }
-    };
-
-    return <View>
-      <Text style={st.eyebrow}>WELCOME TO STAYEASE</Text>
-      <Title>Your stay, made easier.</Title>
-      <Text style={st.muted}>Check in and request services from your phone.</Text>
-
-      {!checkedIn?
-        <Panel>
-          <Text style={st.panelTitle}>Online Guest Check-In</Text>
-          <Field label="Booking Reference" value={bookingId} onChangeText={setBookingId} placeholder="Enter your booking reference"/>
-          <Field label="Full Name" value={inputName} onChangeText={setInputName} placeholder="Enter your full name"/>
-          <Btn title="Find My Booking" onPress={findMyBooking}/>
-
-          {!!guestMessage&&<Text style={st.message}>{guestMessage}</Text>}
-
-          {!!foundName&&
-            <View>
-              <Text style={st.panelTitle}>Reservation Found</Text>
-              <Text style={st.muted}>{foundName} · Room {foundRoom} · {bookingId}</Text>
-
-              <Field label="Identity Document Number" value={idNumber} onChangeText={setIdNumber} placeholder="Enter document number"/>
-              <Text style={st.label}>Document Type</Text>
-
-              <View style={st.wrap}>
-                {["Passport","Driving License","National ID"].map(x=>
-                  <TouchableOpacity key={x} style={[st.chip,idType===x&&st.chipActive]} onPress={()=>setIdType(x)}>
-                    <Text style={st.chipText}>{x}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              <Btn title={idImage?"ID Image Selected ✓":"Choose ID Document Image"} secondary onPress={pickDocument}/>
-
-              {idImage&&<Image source={{uri:idImage}} style={{width:"100%",height:170,marginTop:12}} resizeMode="contain"/>}
-
-              <Btn title="Confirm My Check-In ✓" onPress={async()=>{
-                const r=rooms.find(x=>x.room===foundRoom);
-
-                if(!idNumber.trim()||!idImage) {
-                  setGuestMessage("Please provide document number and image.");return;
-                }
-
-                if(!r||r.status!=="Ready") {
-                  setGuestMessage("Room is no longer available.");return;
-                }
-
-                const success=await updateRoom(foundRoom,"Occupied",foundName);
-                if(!success) {
-                  setGuestMessage("Check-in failed. Please try again.");return;
-                }
-
-                setGuests(p=>[...p,{name:foundName,room:foundRoom,booking:bookingId}]);
-                setCheckedInBookings(p=>p.includes(bookingId)?p:[...p,bookingId]);
-                setCheckedIn(true);setKeyActive(true);setGuestMessage("");
-              }}/>
-            </View>
-          }
-        </Panel>
-        :
-        <View>
-          <Panel>
-            <Text style={st.panelTitle}>Welcome, {foundName}!</Text>
-            <Text style={st.muted}>Check-in confirmed · Room {foundRoom}</Text>
-          </Panel>
-
-          <Panel>
-            <Text style={st.panelTitle}>Digital Room Key</Text>
-            <Badge status={keyActive?"Ready":"Pending"}/>
-            <Text style={st.muted}>Demo key only; it does not unlock a physical door.</Text>
-          </Panel>
-
-          <Panel>
-            <Text style={st.panelTitle}>Request a Service</Text>
-            <View style={st.wrap}>
-              {["Towels","Water","Food","Pillows"].map(x=>
-                <TouchableOpacity key={x} style={[st.chip,guestService===x&&st.chipActive]} onPress={()=>setGuestService(x)}>
-                  <Text style={st.chipText}>{x}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-
-            <Btn title="Submit Service Request" onPress={()=>{
-              setRequests(p=>[...p,{id:nextRequestId,room:foundRoom,service:guestService,status:"Pending",time:"Just now"}]);
-              setNextRequestId(x=>x+1);
-              setGuestServiceMessage(`${guestService} request submitted successfully!`);
-            }}/>
-
-            {!!guestServiceMessage&&<Text style={st.message}>{guestServiceMessage}</Text>}
-          </Panel>
-
-          <Section>My Service Requests</Section>
-          {myRequests.map(r=><Panel key={r.id}><Text style={st.panelTitle}>{r.service}</Text><Badge status={r.status}/></Panel>)}
-
-          <Btn title="Finish Guest Session" secondary onPress={()=>{
-            setCheckedIn(false);setKeyActive(false);setBookingId("");setInputName("");
-            setFoundName("");setFoundRoom("");setGuestMessage("");setIdNumber("");
-            setIdImage(null);setIdType("Passport");setGuestServiceMessage("");
-          }}/>
-        </View>
-      }
-    </View>;
-  };
-
-  if(portal==="home") return <View style={st.root}><StatusBar barStyle="dark-content"/>{Home()}</View>;
-
-  if(portal==="guest") return <View style={st.root}>
+  if(portal==="guest") return <AppShell><View style={st.root}>
     <StatusBar barStyle="dark-content"/>
     <View style={st.header}>
       <View><Text style={st.brand}>STAYEASE</Text><Text style={st.tag}>GUEST PORTAL</Text></View>
       <Btn title="← Home" secondary onPress={()=>setPortal("home")}/>
     </View>
     <ScrollView contentContainerStyle={st.body}>{GuestScreen()}</ScrollView>
-  </View>;
+  </View></AppShell>;
 
   const nav=["Dashboard","Rooms","Guest Check-In","Housekeeping","Requests","Maintenance"];
 
-  return <View style={st.adminRoot}>
+  return <AppShell><View style={st.adminRoot}>
     <StatusBar barStyle="dark-content"/>
     <ScrollView style={st.sidebar}>
       <Text style={st.brand}>STAYEASE</Text><Text style={st.tag}>HOTEL OPERATIONS</Text>
@@ -839,7 +685,7 @@ const
       <Text style={st.tag}>STAYEASE / {tab==="Guest Check-In"?"RESERVATIONS":tab}</Text>
       {AdminScreen()}
     </ScrollView>
-  </View>;
+  </View></AppShell>;
 }
 
 const st=StyleSheet.create({
